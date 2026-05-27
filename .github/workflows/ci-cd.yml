@@ -1,0 +1,53 @@
+name: Spatial AI App Deployment Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  quality-assurance:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Code Repository
+      uses: actions/checkout@v4
+
+    - name: Initialize Python Runtime Environment
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+
+    - name: Install Architecture System Requirements
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Code Quality Audit (Lint Verification)
+      run: |
+        # Stop build if there are critical syntax errors
+        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+        # Warning alerts for code styles
+        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+    - name: Run Test Suites (FastAPI Endpoints & Integration Logic)
+      run: |
+        # Configured for pytest validation frameworks
+        pytest -v
+
+  container-build-delivery:
+    needs: quality-assurance
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Code Repository
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx Engine
+      uses: actions/setup-docker-action@v4
+
+    - name: Compile & Standardize System Artifact Images
+      run: |
+        echo "Compiling structural application containers safely..."
+        docker build -t spatial-retail-backend:latest .
